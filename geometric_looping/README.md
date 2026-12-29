@@ -18,13 +18,69 @@ But this is not the first time anyone tried recurrence. I think, this idea is ve
 
 ## Revisiting Universal Transformers
 
-It is a shame that I could not really fully understand the brilliance in the idea of universal transformers. The idea was almost exactly as what Sunny has -- a;;pw recursion inside the model so that the representations can be refined multiple times until it stabilizes. 
+~~It is a shame that I could not really fully understand the brilliance in the idea of universal transformers~~. The idea ~~was almost~~ exactly as what Sunny has -- a;;pw recursion inside the model so that the representations can be refined multiple times until it stabilizes. 
 
 $$
-H^{(t+1)} = LayerNorm( H^{(t)} + MHA(H^{(t)}))
+H^{(t+1)} = \text{LayerNorm}( H^{(t)} + \text{MHA}(H^{(t)}))
 $$
 $$
-H^{(t+1)} = LayerNorm( H^{(t)} + Transition(H^{(t)}))
+H^{(t+1)} = \text{LayerNorm}( H^{(t)} + \text{Transition}(H^{(t)}))
 $$
 
-Here, Transition refers to a position-wise feedforward or convolutional module. ~~The question is, what purpose does it serve? The original paper probably does not explain in detail.~~ So 
+Here, Transition refers to a position-wise feedforward or convolutional module. ~~The question is, what purpose does it serve? The original paper probably does not explain in detail.~~ So, the idea is pretty simple -- have a module predict the `halting probability`. In other words, that module would decide the number of times the network should loop a layer. But let us (re)look at the formal structure of UTs.
+
+### Encoder
+Say, we have an input sequence of length _m_. So, for a model with a hidden dimension of size _d_, we have the embeddings for that sequence as 
+$$
+\text{H}_0 \in \mathbb{R}^{m \times d}
+$$
+UT makes use of the original self-attention formulation by Vaswani et al. to have:
+$$
+\text{ATTENTION}(Q,K,V) = \text{SOFTMAX}\left(\frac{QK^{T}}{\sqrt{d}}\right)V
+$$
+The authors use the multi-head self-attention with _k_ heads. So:
+$$
+\text{MultiHeadSelfAttention}(H^{t}) = \text{CONCAT}\left(\text{head}_0,\text{head}_1,...,\text{head}_k\right)W^{O}
+$$
+where
+$$
+\text{head}_i = \text{ATTENTION}\left(\text{H}^{t}{\text{W}_i}^{Q},\text{H}^{t}{\text{W}_i}^{K},\text{H}^{t}{\text{W}_i}^{V}\right)
+$$
+Here 
+$$
+\text{}W^{Q} \in \R^{d \times {\frac{d}{k}}}, \text{}W^{K} \in \R^{d \times {\frac{d}{k}}}, \text{}W^{V} \in \R^{d \times {\frac{d}{k}}}
+$$
+
+
+So, at some step *t*, the UT computes the revised representation for the _m_ input positions as:
+$$
+\text{H}^{t} = \text{LayerNorm}\left(\text{A}^{t}+\text{TRANSITION}\left(\text{A}^{t}\right)\right)
+$$
+where 
+$$
+\text{H}^{t} \in \R^{m \times d} \space \text{and} \space \text{A}^{t}
+$$
+represents the previous layer representation.
+
+The *TRANSITION* function here refers to either a convolution layer or a fully-connected layer. 
+
+The decoder used the same mechanism. 
+
+## Dynamic Halting
+
+The motivation for this was that certain symbols are usually more ambiguous than others. Hence, it makes sense to allocate more processing power to these symbols than others. The authors used Adaptive Computation Time (ACT) mechanism for modulating the number of compute steps need to process each symbol. This time was called *ponder time* in the paper. Note: there is a recent paper on ponder time. It works by having the a tiny shared linear layer with a sigmoid to output a scaler halting probability:
+
+$$
+p^{\left(t_i\right)} = \sigma \left(\text{W}_{h}{\text{H}_{i}}^{\left(t\right)} + b_{h} \right) \in \left(0,1\right)
+$$
+
+Each token keeps a cumulative sum of its halting probabilites across states, and halts at some step when the sum reaches or exceeds a threshold. Formally,
+$$
+{\text{P}_i}^{\left(t\right)} = \sum_{k=1}^{t} {\text{p}_i}^{\left(k\right)}
+$$
+
+Finally, rather than just taking the hidden state from the last step, the token's final output is a **weighted average** of its hidden states across every step it ran:
+
+$$
+H_i^{\text{final}} = \left(\sum_{t=1}^{N_i - 1} p_i^{(t)} H_i^{(t)}\right) + R_i H_i^{(N_i)}
+$$
