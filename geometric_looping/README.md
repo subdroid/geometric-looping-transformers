@@ -84,3 +84,24 @@ Finally, rather than just taking the hidden state from the last step, the token'
 $$
 H_i^{\text{final}} = \left(\sum_{t=1}^{N_i - 1} p_i^{(t)} H_i^{(t)}\right) + R_i H_i^{(N_i)}
 $$
+
+So, this makes sense. 
+
+## Adaptive Computation Time (ACT)
+
+The great Alex Graves proposed this, and then, others adopted it for building cool stuff. The apporach was to augment the output of a network with a sigmoidal ~halting unit~ whose activation determines the probability that the computation should continue. Graves says that a stochastic alternative to this would be to halt or continue according to binary samples drawn from the halting distribution. 
+
+And this is the core of the Adaptive Computation Time algorithm. *Now, one thing that I could not but help notice here was Graves' mention of work on scene understanding using recurrent nets that use a similar halting mechanism of sorts. Can that help us so better?*
+
+Quick Note: What if we kinda took the information geometry of the activations through the loops to decide on a stoppage point?
+
+
+## Hierarchical Reasoning Models
+
+This was another `recent` paper that I got interested in, because of how they design their system. The paper mentions that they do spatio-temporal prcoessing of the data. I want to understand it a bit further. I will quote from the paer where they say that the ``HRM is designed to significantly increase the effective computational depth``. They do that using two coupled recurrent modules: a high-level (H) module for abstract, deliberate reasoning, and a low-level (L) module for fast, detailed computations. This sounds awfully similar to the idea of System-1 and System-2 by Kahnemann. But let's understnad the multi-timescale oscillation idea that was translated to be used for NNs. 
+
+The authors propose two different kind of loops:
+    - _N_ High-Level (H) updates
+    - _T_ Low-Level (L) updates.
+
+This gives the model a total of 
